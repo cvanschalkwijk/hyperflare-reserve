@@ -36,3 +36,17 @@ NVFP4-weighted projection changes.
 3. Prefill regression is at most 1% at 2,048 tokens.
 
 All three are required. The bar may be adjusted once, before the A/B runs, with the change recorded here.
+
+## Amendment 1 (31 December 2026, after the quality gate and operator timings, before this measurement)
+
+The bar is unchanged. The operator timings show full compensation at 2,048 rows costs 1.93x to 1.97x
+W4A4 per projection, so only prefill without compensation can meet bar 3. The gate scored full compensation
+of every token. This measurement scores what that system would run: 256 context tokens under one mode, then
+255 scored tokens under another, on the same 64 windows. `p>d` names context mode p and decode mode d.
+
+- Baseline `a4>a4`, target `a8>a8`, candidate `a4>res1.0`. Recovery is defined as in the quality gate.
+- If candidate recovery on mean NLL is below 0.5, no residue configuration can meet bars 1 and 3 together,
+  and the served A/B is not run.
+- `a4>a16` is the unmodified engine where its tuner selects A16 for narrow decode rows. The candidate
+  has value over the unmodified engine there only if it beats `a4>a16`.
+- E4B decides, because its intervals are the narrower ones. 12B, the served model, is reported beside it.
