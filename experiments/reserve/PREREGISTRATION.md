@@ -67,3 +67,10 @@ It equals `a4>a16` (0.82), so the residue has no quality value where the engine 
 - Bar 1 is judged on amendment 1's perplexity recovery. HumanEval with four concurrent requests on both cores is
   reported, but 164 problems cannot resolve the expected difference.
 - The bar itself is unchanged.
+
+## Exploratory addition (31 December 2026, after the served A/B)
+
+The export log shows what the unmodified engine selects on the 12B core: A16 for `gate_proj` and `up_proj` at up to
+8 rows, NVFP4 activations for `down_proj` at every width, and NVFP4 everywhere from 12 rows. Amendment 1's
+`a4>a4` baseline therefore describes only rounds of 12 or more rows. `a4>down_proj:a4` and
+`a4>down_proj:res1.0` measure the narrower rounds, which include all single-request decoding. This was not preregistered.

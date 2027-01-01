@@ -1,0 +1,130 @@
+From c26602c9190d1cc9c54c5a40e0819f287835088f Mon Sep 17 00:00:00 2001
+From: Clay vanSchalkwijk <42311+cvanschalkwijk@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 21:03:36 -0500
+Subject: [PATCH] gemma4: experimental residue path for narrow NVFP4
+ projections, ResServe authors' kernels
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../components/reserve_projection.py          | 86 +++++++++++++++++++
+ .../recipes/gemma4/attention.py               |  4 +-
+ 2 files changed, 89 insertions(+), 1 deletion(-)
+ create mode 100644 hyperflare_recipes/components/reserve_projection.py
+
+diff --git a/hyperflare_recipes/components/reserve_projection.py b/hyperflare_recipes/components/reserve_projection.py
+new file mode 100644
+index 00000000..9987b48e
+--- /dev/null
++++ b/hyperflare_recipes/components/reserve_projection.py
+@@ -0,0 +1,86 @@
++# SPDX-License-Identifier: Apache-2.0
++"""Experiment: residue-compensated NVFP4 activations for narrow rows, using the ResServe authors' kernels.
++
++The quantizer and folded GEMM come unmodified from github.com/ShawRong/resserve (Apache-2.0), imported
++from HYPERFLARE_RESERVE_LIB. Weights are used as packed for b12x. A projection takes this path only if b12x's
++tuner selected NVFP4 activations for it and it has at most MAX_ROWS rows; A16 selections and wide prefill keep
++the engine path.
++"""
++import os
++import sys
++
++import torch
++
++from hyperflare_recipes.components.linear import QuantizedProjection
++from ignition.preparation.persistent import persistent_copy
++
++LIB = os.environ.get("HYPERFLARE_RESERVE_LIB")
++MAX_ROWS = 64
++
++
++def _authors():
++    if LIB not in sys.path:
++        sys.path.insert(0, LIB)
++    import nvfp4
++    from nvfp4.cute_fold_sm120 import host
++    nvfp4.extension.ensure_loaded()
++    return host
++
++
++def _geometry(rows, features):
++    tile = (64, 64 if rows <= 32 else 128, 128)
++    padded = -(-rows // (tile[1] // 2)) * (tile[1] // 2)
++    return tile, padded, padded * features, -(-2 * padded // 128) * -(-features // 64) * 512
++
++
++@torch.library.custom_op("flare::reserve_fold_out", mutates_args=("out", "workspace"))
++def _fold_out(source: torch.Tensor, values: torch.Tensor, scales: torch.Tensor, gain: torch.Tensor,
++              activation_scale: torch.Tensor, out: torch.Tensor, workspace: torch.Tensor) -> None:
++    import cutlass
++    import cutlass.cute as cute
++    import cutlass.torch as cutlass_torch
++    from cutlass.cute.runtime import make_ptr
++
++    host = _authors()
++    rows, features = source.shape
++    tile, padded, nbytes, scale_bytes = _geometry(rows, features)
++    act, act_scales = workspace[:nbytes], workspace[nbytes:nbytes + scale_bytes]
++    # The quantizer fills rows [0, 2 * rows); the GEMM discards products of the padding rows.
++    torch.ops.nvfp4.scaled_fp4_quant_mext_r1(act[:rows * features], source, act_scales, activation_scale, 0, 1, True)
++    kernel = host.compile_fold_gemm_sm120(values.shape[0], features, tile, torch.bfloat16)
++    pointer = lambda t, dtype, align=16: make_ptr(dtype, t.data_ptr(), cute.AddressSpace.gmem, assumed_align=align)
++    kernel(pointer(values, cutlass.Float4E2M1FN), pointer(act, cutlass.Float4E2M1FN),
++           pointer(scales, cutlass.Float8E4M3FN), pointer(act_scales, cutlass.Float8E4M3FN),
++           pointer(out, cutlass.BFloat16), pointer(gain, cutlass.Float32, 4),
++           2 * padded, rows, cutlass_torch.current_stream())
++
++
++@_fold_out.register_fake
++def _fold_out_fake(source, values, scales, gain, activation_scale, out, workspace):
++    pass
++
++
++class ReserveProjection(QuantizedProjection):
++    residue_gain = None
++
++    def _finalize_functional(self):
++        from b12x.preparation.types import require_prepared
++
++        super()._finalize_functional()
++        state = require_prepared(self.plan, "gemm.blockscaled_precision", self._device)
++        rows, out_features = self.output_layout[0]
++        features = self.parts[0].shape[1] * 2
++        if rows > MAX_ROWS or state.config.mode != "quantized":
++            return
++        _, _, nbytes, scale_bytes = _geometry(rows, features)
++        self.workspace_nbytes = nbytes + scale_bytes
++        self.residue_gain = persistent_copy((self.parts[2] / self.activation_scale).float().view(1))
++        print(f"reserve: residue path for {rows} rows, {features} -> {out_features}", flush=True)
++
++    def run_into(self, source, output, workspace, **kwargs):
++        if self.residue_gain is None:
++            return super().run_into(source, output, workspace, **kwargs)
++        values, scales, _ = self.parts
++        torch.ops.flare.reserve_fold_out(source, values, scales.view(torch.uint8), self.residue_gain,
++                                         self.activation_scale, output, workspace)
++        return output
+diff --git a/hyperflare_recipes/recipes/gemma4/attention.py b/hyperflare_recipes/recipes/gemma4/attention.py
+index 9f082eb4..fe5dbd6f 100644
+--- a/hyperflare_recipes/recipes/gemma4/attention.py
++++ b/hyperflare_recipes/recipes/gemma4/attention.py
+@@ -12,6 +12,7 @@ from hyperflare_recipes.components.image_sliding_attention import PreparedImageS
+ from hyperflare_recipes.components.linear import QuantizedProjection, UnquantizedProjection
+ from hyperflare_recipes.components.paged_attention import PreparedPagedAttention, PreparedPagedKVWriter
+ from hyperflare_recipes.components.parallel import TensorParallelShard
++from hyperflare_recipes.components.reserve_projection import LIB as RESERVE_LIB, ReserveProjection
+ from hyperflare_recipes.components.tensor_fp8 import TensorFP8Projection, TensorFP8Weight
+ from hyperflare_recipes.components.wide_paged_decode import PreparedWidePagedDecode
+ from hyperflare_recipes.components.window_attention import PreparedWindowAttention, commit_circular_kv
+@@ -25,7 +26,8 @@ def prepare_projection(source, weight, output, *, session, name, workspace=None)
+         return UnquantizedProjection(source, weight, output, session=session, name=name)
+     if isinstance(weight, TensorFP8Weight):
+         return TensorFP8Projection(source, weight, output, session=session, name=name)
+-    return QuantizedProjection(
++    residue = RESERVE_LIB and getattr(weight, "activation_global_scale", None) is not None
++    return (ReserveProjection if residue else QuantizedProjection)(
+         source, weight, output, activation_mode="auto", session=session, workspace=workspace, name=name
+     )
+ 
+-- 
+2.43.0
+

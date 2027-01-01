@@ -167,5 +167,7 @@ def load(path, *, keep=True):
 
 
 def set_modes(projections, modes):
-    for p in projections.values():
-        p.modes = ["a16"] * len(modes) if p.g is None else list(modes)
+    """Apply modes everywhere. `leaf:mode` applies mode to projections named leaf and a16 to the others."""
+    for name, p in projections.items():
+        pick = lambda m: m if ":" not in m else m.split(":")[1] if name.endswith(m.split(":")[0]) else "a16"
+        p.modes = ["a16"] * len(modes) if p.g is None else [pick(m) for m in modes]
