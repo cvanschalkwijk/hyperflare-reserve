@@ -47,6 +47,12 @@ requests and 16 to 24 rows, where the engine otherwise uses NVFP4 activations.
   and greedy answers unchanged in a spot check. A base run in isolation has not been done.
 - A16 on every projection was not tested, so this does not show that the residue beats it on quality.
 
+**Thinking on, unmodified engine: 79.6% [77.2, 82.0], 840 of 1,055.** One sample per problem, temperature 1.0, top_p 0.95, top_k 64,
+32,768-token cap, mean 16,497 tokens. 115 answers (10.9%) hit the cap and count as failures. Easy 98.4%, medium 85.6%,
+hard 55.7%. By problem date: 2023 89.0%, first half of 2024 87.9%, second half 72.4%, 2025 64.8%. Google publishes 72.0% for
+Gemma 4 12B without its settings or problem window, so this shows no sign of a large quantization loss, not that the quantized
+model is better. The residue was not tested with thinking on.
+
 ### Quality
 
 CPU fake quantization, 64 WikiText-2 windows of 512 tokens. The first 256 tokens run under the prefill mode, and the
