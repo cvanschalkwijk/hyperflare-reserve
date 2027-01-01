@@ -87,3 +87,10 @@ mostly 12 or more rows. The base arm runs on the live server at lowest priority;
   too small to matter here. Otherwise the result is inconclusive.
 - A 60-problem pilot on the base arm chose the settings (thinking averaged about 12,000 tokens per answer). It is not scored
   as a result. Google's published 72.0% for this model is not comparable: it does not state thinking or sampling.
+
+### Thinking run (written 31 December 2026, before it starts)
+
+The unmodified live server answers all 1,055 problems once with thinking on, Google's recommended sampling (temperature 1.0,
+top_p 0.95, top_k 64) and a 32,768-token cap. The pass rate is reported with a 95% bootstrap interval beside Google's 72.0%.
+Answers cut off by the cap count as failures and are reported. Google does not state its settings, so a difference of a few
+points is not evidence of quantization loss. In the 30-problem pilot, 22 passed and 4 were cut off.
