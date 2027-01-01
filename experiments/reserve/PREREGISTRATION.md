@@ -94,3 +94,10 @@ The unmodified live server answers all 1,055 problems once with thinking on, Goo
 top_p 0.95, top_k 64) and a 32,768-token cap. The pass rate is reported with a 95% bootstrap interval beside Google's 72.0%.
 Answers cut off by the cap count as failures and are reported. Google does not state its settings, so a difference of a few
 points is not evidence of quantization loss. In the 30-problem pilot, 22 passed and 4 were cut off.
+
+### Residue with thinking on (written 1 January 2027, before it starts)
+
+The residue core answers the same 1,055 prompts once, with the same seeds, sampling and cap as the base thinking run (79.6%).
+Difference in pass@1 with a 95% paired bootstrap over problems. Expected gain is about 1 point, from fewer answers hitting the cap.
+One pass can reliably detect only about 3 to 4 points. The residue is worth deploying for thinking-mode coding if the gain is at
+least 3 points and the interval excludes zero; otherwise it is dropped. The base run shared the live server with other traffic; this arm runs alone.
