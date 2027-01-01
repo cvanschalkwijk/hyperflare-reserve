@@ -74,3 +74,16 @@ The export log shows what the unmodified engine selects on the 12B core: A16 for
 8 rows, NVFP4 activations for `down_proj` at every width, and NVFP4 everywhere from 12 rows. Amendment 1's
 `a4>a4` baseline therefore describes only rounds of 12 or more rows. `a4>down_proj:a4` and
 `a4>down_proj:res1.0` measure the narrower rounds, which include all single-request decoding. This was not preregistered.
+
+## LiveCodeBench comparison (written 31 December 2026, before either full run)
+
+Question: does the residue improve coding quality on the served 12B? LiveCodeBench code generation, release_v6, all 1,055
+problems, its generic chat prompt, checker and default sampling (temperature 0.2, top_p 0.95, 2,000 tokens), thinking off.
+Four samples per problem per arm instead of its default ten, same seeds. Six concurrent requests, so decode rounds are
+mostly 12 or more rows. The base arm runs on the live server at lowest priority; the residue arm runs alone.
+
+- Metric: pass@1, averaged over the four samples. Difference with a 95% paired bootstrap over problems.
+- The residue helps if the interval is above zero. If it includes zero and its upper end is below 2 points, any gain is
+  too small to matter here. Otherwise the result is inconclusive.
+- A 60-problem pilot on the base arm chose the settings (thinking averaged about 12,000 tokens per answer). It is not scored
+  as a result. Google's published 72.0% for this model is not comparable: it does not state thinking or sampling.
