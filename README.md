@@ -11,7 +11,10 @@
 
 ResServe ([arXiv:2611.08713](https://arxiv.org/abs/2611.08713)) quantizes the remainder that NVFP4 activation quantization
 leaves behind and adds its product in FP32. We tested that on one RTX 5070 Ti (SM120, 16 GB) with Gemma 4 12B
-NVFP4. **With the residue on decode only, both speed bars pass. The quality bar passes for decode rounds of 12 to 64 rows,
+NVFP4. **Overall: the bar is not passed, because all three parts were required. This is a negative result for the residue as a
+general improvement over the unmodified engine, and it is not proposed upstream.**
+
+**With the residue on decode only, both speed bars pass. The quality bar passes for decode rounds of 12 to 64 rows,
 but is not shown for rounds of up to 8 rows, which include all single-request decoding. There the engine's existing A16
 path gives the same quality with no new kernel.**
 
