@@ -32,7 +32,7 @@ The speedups are noise: GPU time per decode round changed by -0.3% to +0.8%.
 
 **The residue improved coding here: +3.4 points, 95% interval [2.2, 4.5].** This test was designed after the verdict above and
 registered before it ran. LiveCodeBench release_v6, all 1,055 problems, four samples each, its default prompt and sampling
-(temperature 0.2, 2,000-token cap), thinking off, six concurrent requests. 99.9% of the residue arm's decode rounds had four or six
+(temperature 0.2, 2,000-token cap), thinking off, six concurrent requests. 99.7% of the residue arm's decode rounds had four or six
 requests and 16 to 24 rows, where the engine otherwise uses NVFP4 activations.
 
 | | Base | Residue | Difference |
