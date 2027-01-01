@@ -12,7 +12,8 @@
 ResServe ([arXiv:2611.08713](https://arxiv.org/abs/2611.08713)) quantizes the remainder that NVFP4 activation quantization
 leaves behind and adds its product in FP32. We tested that on one RTX 5070 Ti (SM120, 16 GB) with Gemma 4 12B
 NVFP4. **Overall: the bar is not passed, because all three parts were required. This is a negative result for the residue as a
-general improvement over the unmodified engine, and it is not proposed upstream.**
+general improvement over the unmodified engine, and it is not proposed upstream.** A later LiveCodeBench run, below, did
+find a coding gain for concurrent requests.
 
 **With the residue on decode only, both speed bars pass. The quality bar passes for decode rounds of 12 to 64 rows,
 but is not shown for rounds of up to 8 rows, which include all single-request decoding. There the engine's existing A16
@@ -26,6 +27,25 @@ path gives the same quality with no new kernel.**
 | Prefill at most 1% slower at 2k tokens | Time to first token -1.5% at 2,546 tokens | Pass, with no compensation in prefill |
 
 The speedups are noise: GPU time per decode round changed by -0.3% to +0.8%.
+
+### LiveCodeBench, served 12B
+
+**The residue improved coding here: +3.4 points, 95% interval [2.2, 4.5].** This test was designed after the verdict above and
+registered before it ran. LiveCodeBench release_v6, all 1,055 problems, four samples each, its default prompt and sampling
+(temperature 0.2, 2,000-token cap), thinking off, six concurrent requests. 99.9% of the residue arm's decode rounds had four or six
+requests and 16 to 24 rows, where the engine otherwise uses NVFP4 activations.
+
+| | Base | Residue | Difference |
+|---|---|---|---|
+| pass@1 | 57.7% | 61.0% | +3.4 [+2.2, +4.5] |
+| Easy / medium / hard | 95.1 / 59.6 / 21.1% | 95.8 / 65.1 / 24.6% | +0.7 / +5.5 / +3.5 |
+| Answers cut off at 2,000 tokens | 36.8% | 32.9% | -3.9 |
+| pass@1 among answers that finished | 90.9% | 90.8% | -0.1 |
+
+- **All of the gain comes from more answers finishing within the cap.** With a larger cap it may shrink. That is untested.
+- The base arm ran on a live server with other traffic, through a proxy; the residue arm ran alone. The proxy left prompts
+  and greedy answers unchanged in a spot check. A base run in isolation has not been done.
+- A16 on every projection was not tested, so this does not show that the residue beats it on quality.
 
 ### Quality
 
