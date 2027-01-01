@@ -50,3 +50,20 @@ of every token. This measurement scores what that system would run: 256 context 
 - `a4>a16` is the unmodified engine where its tuner selects A16 for narrow decode rows. The candidate
   has value over the unmodified engine there only if it beats `a4>a16`.
 - E4B decides, because its intervals are the narrower ones. 12B, the served model, is reported beside it.
+
+## Amendment 2 (31 December 2026, before any served A/B measurement)
+
+Result of amendment 1 on E4B: `a4>res1.0` recovers 0.82 [0.66, 1.01] of the NLL gap, so the served A/B runs.
+It equals `a4>a16` (0.82), so the residue has no quality value where the engine already selects A16.
+
+- Arms: the served 12B core, and a core exported from the same checkpoint, settings and software whose only
+  change is the residue path on projections with at most 64 rows for which the tuner selected NVFP4 activations.
+  A16 selections and wide prefill are unchanged in both arms.
+- Order: base, residue, residue, base, base, residue. New server process each time, SM clock locked at
+  2,500 MHz, same prompts per repeat, greedy, no other traffic.
+- Bar 2 is judged on median aggregate tok/s at each of batch 1, 2 and 4. GPU time per speculative round at equal
+  batch and width is reported beside it, because text differences change draft acceptance.
+- Bar 3 is judged on median time to first token for prompts of about 2,048 tokens.
+- Bar 1 is judged on amendment 1's perplexity recovery. HumanEval with four concurrent requests on both cores is
+  reported, but 164 problems cannot resolve the expected difference.
+- The bar itself is unchanged.
