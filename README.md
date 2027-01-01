@@ -50,7 +50,7 @@ requests and 16 to 24 rows, where the engine otherwise uses NVFP4 activations.
 **Thinking on, unmodified engine: 79.6% [77.2, 82.0], 840 of 1,055.** One sample per problem, temperature 1.0, top_p 0.95, top_k 64,
 32,768-token cap, mean 16,497 tokens. 115 answers (10.9%) hit the cap and count as failures. Easy 98.4%, medium 85.6%,
 hard 55.7%. By problem date: 2023 89.0%, first half of 2024 87.9%, second half 72.4%, 2025 64.8%. Google publishes 72.0% for
-Gemma 4 12B without its settings or problem window, so this shows no sign of a large quantization loss, not that the quantized
+Gemma 4 12B in thinking mode, without its sampling settings or problem window, so this shows no sign of a large quantization loss, not that the quantized
 model is better. The residue was not tested with thinking on.
 
 ### Quality
