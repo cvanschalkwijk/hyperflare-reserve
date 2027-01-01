@@ -11,12 +11,14 @@
 
 ResServe ([arXiv:2611.08713](https://arxiv.org/abs/2611.08713)) quantizes the remainder that NVFP4 activation quantization
 leaves behind and adds its product in FP32. We tested that on one RTX 5070 Ti (SM120, 16 GB) with Gemma 4 12B
-NVFP4. **With the residue on decode only, it passes the bar fixed beforehand. At up to 8 rows, the
-engine's existing A16 path gives the same quality with no new kernel.**
+NVFP4. **With the residue on decode only, both speed bars pass. The quality bar passes for decode rounds of 12 to 64 rows,
+but is not shown for rounds of up to 8 rows, which include all single-request decoding. There the engine's existing A16
+path gives the same quality with no new kernel.**
 
 | Bar | Result | Verdict |
 |---|---|---|
-| Recover at least half of the W4A4-to-W4A8 quality gap | 82% [66%, 101%] of the excess NLL on Gemma 4 E4B | Pass |
+| Recover at least half of the quality gap between the unmodified engine and W4A8, 12 to 64 rows | 82% [66%, 101%] of the NLL gap on Gemma 4 E4B | Pass |
+| The same, up to 8 rows | 48% [21%, 95%] | Not shown |
 | Decode at most 5% slower | Aggregate tok/s -0.9%, +0.8%, +3.1% at batch 1, 2, 4 | Pass |
 | Prefill at most 1% slower at 2k tokens | Time to first token -1.5% at 2,546 tokens | Pass, with no compensation in prefill |
 
@@ -26,7 +28,8 @@ The speedups are noise: GPU time per decode round changed by -0.3% to +0.8%.
 
 CPU fake quantization, 64 WikiText-2 windows of 512 tokens. The first 256 tokens run under the prefill mode, and the
 last 255 are scored under the decode mode. Recovery is the share of the W4A4-to-W4A8 NLL gap closed, with 95%
-paired bootstrap intervals.
+paired bootstrap intervals. The W4A4 baseline was registered before this run, but after the first quality gate and the operator
+timings. It matches the unmodified engine only from 12 rows.
 
 | Prefill, decode activations | E4B perplexity | E4B recovery | 12B perplexity | 12B recovery |
 |---|---|---|---|---|
