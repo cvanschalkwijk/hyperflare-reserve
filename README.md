@@ -51,7 +51,11 @@ requests and 16 to 24 rows, where the engine otherwise uses NVFP4 activations.
 32,768-token cap, mean 16,497 tokens. 115 answers (10.9%) hit the cap and count as failures. Easy 98.4%, medium 85.6%,
 hard 55.7%. By problem date: 2023 89.0%, first half of 2024 87.9%, second half 72.4%, 2025 64.8%. Google publishes 72.0% for
 Gemma 4 12B in thinking mode, without its sampling settings or problem window, so this shows no sign of a large quantization loss, not that the quantized
-model is better. The residue was not tested with thinking on.
+model is better.
+
+**Thinking on, residue: 79.6%, also 840 of 1,055. Difference 0.0 points [-2.0, +2.0].** Each arm solved 57 problems the other did not.
+118 answers hit the cap against 115 for the base. One sample per problem cannot rule out an effect of up to 2 points either way. By the
+rule registered before the run (a gain of at least 3 points), the residue is dropped for thinking-mode coding.
 
 ### Quality
 
